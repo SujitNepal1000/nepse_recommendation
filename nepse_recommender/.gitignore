@@ -1,0 +1,34 @@
+# ---- secrets: NEVER commit these ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service_account*.json
+secrets/
+.supabase/
+
+# ---- generated data (rebuilt by the daily job) ----
+frontend/data/*.json
+mirror/
+*.db
+*.sqlite
+*.sqlite3
+backtest_out/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ---- Node / tooling ----
+node_modules/
+.DS_Store
+.idea/
+.vscode/
+*.log

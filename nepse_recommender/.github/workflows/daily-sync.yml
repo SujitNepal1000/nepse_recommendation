@@ -1,0 +1,52 @@
+name: daily-sync
+# 17:00 Nepal time (UTC+5:45) Monday-Friday, plus a 18:30 backup run. All writes are upserts, so running twice is safe.
+on:
+  schedule:
+    - cron: '15 11 * * 1-5'
+    - cron: '45 12 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'daily | backfill (first run: loads history from 2019-01-01) | retune | health'
+        default: 'daily'
+permissions:
+  contents: read
+concurrency:
+  group: nepse-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip, cache-dependency-path: backend/requirements.txt}
+      - run: pip install -r backend/requirements.txt
+      - name: Fetch latest open NEPSE data
+        run: git clone --depth 1 https://github.com/menaceXnadin/nepse-historical-market-data-csv.git "$RUNNER_TEMP/mirror"
+      - name: Sync to Supabase and build the dashboard snapshot
+        working-directory: backend
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SYNC_FIX_INSTRUMENT_TYPES: ${{ vars.SYNC_FIX_INSTRUMENT_TYPES || 'false' }}
+          MIRROR_DIR: ${{ runner.temp }}/mirror
+        run: |
+          test -n "$SUPABASE_URL" -a -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY repository secrets"; exit 1; }
+          python -m app.jobs ${{ github.event.inputs.command || 'daily' }} --mirror "$MIRROR_DIR" --out ../frontend/data/dashboard.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ (github.event.inputs.command || 'daily') != 'health' }}
+        with: {name: dashboard-snapshot, path: frontend/data/dashboard.json, retention-days: 7}
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ vars.DEPLOY_PAGES == 'true' && (github.event.inputs.command || 'daily') != 'health' }}
+        with: {path: frontend}
+  deploy:
+    needs: sync
+    if: ${{ vars.DEPLOY_PAGES == 'true' && (github.event.inputs.command || 'daily') != 'health' }}
+    runs-on: ubuntu-latest
+    permissions: {pages: write, id-token: write}
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
