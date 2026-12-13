@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: nepse-recommender-api
+    name: nepse-recommendation-api
     runtime: python
     plan: free
     rootDir: backend
@@ -19,4 +19,3 @@ services:
     runtime: static
     buildCommand: echo 'Publishing static NEPSE dashboard'
     staticPublishPath: frontend
-
