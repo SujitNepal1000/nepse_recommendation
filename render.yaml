@@ -3,7 +3,7 @@ services:
     name: nepse-recommendation-api
     runtime: python
     plan: free
-    rootDir: backend
+    rootDir: nepse_recommender/backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.api:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
@@ -18,4 +18,4 @@ services:
     name: nepse-recommendation-dashboard
     runtime: static
     buildCommand: echo 'Publishing static NEPSE dashboard'
-    staticPublishPath: frontend
+    staticPublishPath: nepse_recommender/frontend
