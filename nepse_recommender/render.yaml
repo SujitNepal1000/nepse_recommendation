@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: nepse-recommendation-api
+    runtime: python
+    plan: free
+    rootDir: nepse_recommender/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: FRONTEND_ORIGIN
+        value: https://nepse-recommendation-dashboard.onrender.com
+  - type: web
+    name: nepse-recommendation-dashboard
+    runtime: static
+    buildCommand: echo 'Publishing static NEPSE dashboard'
+    staticPublishPath: nepse_recommender/frontend

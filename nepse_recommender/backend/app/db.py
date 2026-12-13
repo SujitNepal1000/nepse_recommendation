@@ -44,6 +44,24 @@ class Repo:
                 r=requests.post(f"{self.url}/rest/v1/{table}?on_conflict={','.join(pk)}",headers={**self.h,'Prefer':'resolution=merge-duplicates,return=minimal'},data=json.dumps(b),timeout=120)
                 if r.status_code>=300: raise RuntimeError(f'upsert into {table} failed: HTTP {r.status_code} {r.text[:300]}')
         return len(rows)
+    def insert_missing(self,table,rows,batch=1000):
+        """Insert new catalog rows without changing existing rows (currently used for stocks)."""
+        rows=clean(rows)
+        if not rows: return 0
+        pk=KEYS[table]
+        for i in range(0,len(rows),batch):
+            b=rows[i:i+batch]
+            if self.local:
+                if table=='stocks':
+                    self.db.execute('CREATE TABLE IF NOT EXISTS stocks (symbol TEXT PRIMARY KEY, company_name TEXT, sector TEXT, instrument_type TEXT)')
+                cols=list(b[0])
+                self.db.executemany(f"INSERT OR IGNORE INTO {table} ({','.join(cols)}) VALUES ({','.join('?'*len(cols))})",
+                                    [[r.get(c) for c in cols] for r in b]); self.db.commit()
+            else:
+                url=f"{self.url}/rest/v1/{table}?on_conflict={','.join(pk)}"
+                r=requests.post(url,headers={**self.h,'Prefer':'resolution=ignore-duplicates,return=minimal'},data=json.dumps(b),timeout=120)
+                if r.status_code>=300: raise RuntimeError(f'insert into {table} failed: HTTP {r.status_code} {r.text[:300]}')
+        return len(rows)
     def update_in(self,table,column,values,patch):
         """UPDATE table SET patch WHERE column IN values (used to fill stocks.instrument_type)."""
         values=list(values)
